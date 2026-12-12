@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   apiRequest,
   getApiErrorMessage,
   getApiValidationDetails,
   newIdempotencyKey,
 } from '../lib/api';
-import { firstDayOfMonthIso, formatCurrency, formatDateDisplay, todayIsoDate } from '../lib/format';
+import { formatCurrency, formatDateDisplay, todayIsoDate } from '../lib/format';
 import { useToast } from '../lib/toast';
 import type { ExpenseCategory, ExpenseRecord, PaymentMethod } from '../lib/types';
 import {
@@ -20,31 +20,28 @@ import {
 
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'UPI', 'BANK_TRANSFER', 'CHEQUE', 'OTHER'];
 
-function formatLocalIso(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+function getMonthDates(yearMonth: string): { fromDate: string; toDate: string; allDates: string[] } {
+  const [yStr, mStr] = yearMonth.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const allDates: string[] = [];
+  for (let day = 1; day <= daysInMonth; day++) {
+    allDates.push(`${yearMonth}-${String(day).padStart(2, '0')}`);
+  }
+  return {
+    fromDate: allDates[0],
+    toDate: allDates[allDates.length - 1],
+    allDates,
+  };
 }
 
-/**
- * Current Mon–Sun week clamped to the current calendar month.
- * E.g. for Thu 2026-12-03, Mon is 2026-11-30 (last month), so returns 2026-12-01 to 2026-12-06.
- */
-function currentWeekInMonthIso(todayIso: string): { fromDate: string; toDate: string } {
-  const d = new Date(`${todayIso}T00:00:00`);
-  const daySinceMonday = (d.getDay() + 6) % 7;
-  const monday = new Date(d);
-  monday.setDate(d.getDate() - daySinceMonday);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-
-  const monthStart = new Date(d.getFullYear(), d.getMonth(), 1);
-  const monthEnd = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-
-  const from = monday < monthStart ? monthStart : monday;
-  const to = sunday > monthEnd ? monthEnd : sunday;
-  return { fromDate: formatLocalIso(from), toDate: formatLocalIso(to) };
+function shiftYearMonth(yearMonth: string, delta: number): string {
+  const [yStr, mStr] = yearMonth.split('-');
+  const d = new Date(Number(yStr), Number(mStr) - 1 + delta, 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
 }
 
 export function ExpensesPage() {
@@ -52,15 +49,12 @@ export function ExpensesPage() {
   const queryClient = useQueryClient();
 
   const today = todayIsoDate();
-  const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
-  const weekRange = currentWeekInMonthIso(today);
-  const fromDate =
-    period === 'daily'
-      ? today
-      : period === 'weekly'
-        ? weekRange.fromDate
-        : firstDayOfMonthIso();
-  const toDate = period === 'weekly' ? weekRange.toDate : today;
+  const [period, setPeriod] = useState<'daily' | 'monthly'>('daily');
+  const [selectedMonth, setSelectedMonth] = useState(() => today.slice(0, 7));
+  const scope: 'DAILY' | 'MONTHLY' = period === 'monthly' ? 'MONTHLY' : 'DAILY';
+  const monthInfo = getMonthDates(selectedMonth);
+  const fromDate = period === 'daily' ? today : monthInfo.fromDate;
+  const toDate = period === 'daily' ? today : monthInfo.toDate;
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null);
@@ -81,9 +75,9 @@ export function ExpensesPage() {
   });
 
   const expensesQuery = useQuery({
-    queryKey: ['expenses', fromDate, toDate],
+    queryKey: ['expenses', fromDate, toDate, scope],
     queryFn: () => {
-      const params = new URLSearchParams({ fromDate, toDate, limit: '100' });
+      const params = new URLSearchParams({ fromDate, toDate, scope, limit: '100' });
       return apiRequest<ExpenseRecord[]>(
         `/expenses?${params.toString()}`,
       );
@@ -91,9 +85,9 @@ export function ExpensesPage() {
   });
 
   const reportQuery = useQuery({
-    queryKey: ['expenses-report', fromDate, toDate],
+    queryKey: ['expenses-report', fromDate, toDate, scope],
     queryFn: () => {
-      const params = new URLSearchParams({ fromDate, toDate });
+      const params = new URLSearchParams({ fromDate, toDate, scope });
       return apiRequest<{
         grandTotal: string;
         totalExpensesCount: number;
@@ -111,6 +105,7 @@ export function ExpensesPage() {
           expenseDate,
           amount,
           paymentMethod,
+          scope,
           paidTo: paidTo || null,
           description,
         }),
@@ -182,9 +177,15 @@ export function ExpensesPage() {
     },
   });
 
-  const openAddModal = () => {
+  const openAddModal = (defaultDate?: string) => {
     setEditingExpense(null);
-    setExpenseDate(todayIsoDate());
+    const fallbackDate =
+      period === 'monthly'
+        ? selectedMonth === today.slice(0, 7)
+          ? today
+          : monthInfo.fromDate
+        : today;
+    setExpenseDate(defaultDate ?? fallbackDate);
     setCategoryId(activeCategories[0]?.id ?? '');
     setAmount('');
     setPaymentMethod('CASH');
@@ -217,18 +218,24 @@ export function ExpensesPage() {
         actions={
           <button
             type="button"
-            onClick={openAddModal}
+            onClick={() => openAddModal()}
             className="btn-primary"
           >
             <Plus className="h-4 w-4" />
-            <span>Add (செலவு சேர்)</span>
+            <span>{period === 'monthly' ? 'Add Monthly (மாத செலவு)' : 'Add (செலவு சேர்)'}</span>
           </button>
         }
       />
 
       <Modal
         open={addModalOpen}
-        title={editingExpense ? 'Edit Expense · செலவு திருத்து' : 'Add Expense · செலவு சேர்'}
+        title={
+          editingExpense
+            ? 'Edit Expense · செலவு திருத்து'
+            : period === 'monthly'
+              ? 'Add Monthly Expense · மாதாந்திர செலவு'
+              : 'Add Daily Expense · தினசரி செலவு'
+        }
         onClose={() => {
           setAddModalOpen(false);
           setEditingExpense(null);
@@ -435,29 +442,66 @@ export function ExpensesPage() {
         </div>
       </Modal>
 
-      {/* Daily / Weekly / Monthly Switcher */}
-      <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-ember-border bg-[#FAF7F2] p-1 shadow-xs sm:max-w-sm">
-        {(
-          [
-            { id: 'daily', label: 'Daily (தினசரி)' },
-            { id: 'weekly', label: 'Weekly (வாரம்)' },
-            { id: 'monthly', label: 'Monthly (மாதம்)' },
-          ] as const
-        ).map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => setPeriod(p.id)}
-            className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              period === p.id
-                ? 'bg-ember-card text-ember-primary shadow-sm'
-                : 'text-ember-muted hover:text-ember-text'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
+      {/* Daily / Monthly Switcher */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-ember-border bg-[#FAF7F2] p-1 shadow-xs sm:max-w-xs">
+          {(
+            [
+              { id: 'daily', label: 'Daily (தினசரி)' },
+              { id: 'monthly', label: 'Monthly (மாதம்)' },
+            ] as const
+          ).map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setPeriod(p.id)}
+              className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                period === p.id
+                  ? 'bg-ember-card text-ember-primary shadow-sm'
+                  : 'text-ember-muted hover:text-ember-text'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        {period === 'monthly' && (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Previous month"
+              onClick={() => setSelectedMonth((m) => shiftYearMonth(m, -1))}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-ember-border bg-white text-ember-text hover:bg-ember-cream/40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <input
+              type="month"
+              aria-label="Select month"
+              value={selectedMonth}
+              onChange={(e) => {
+                if (e.target.value) setSelectedMonth(e.target.value);
+              }}
+              className="input-field h-9 w-auto py-1 text-xs sm:text-sm"
+            />
+            <button
+              type="button"
+              aria-label="Next month"
+              onClick={() => setSelectedMonth((m) => shiftYearMonth(m, 1))}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-ember-border bg-white text-ember-text hover:bg-ember-cream/40"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
+
+      {period === 'monthly' && (
+        <div className="mb-3 rounded-xl border border-ember-border/80 bg-[#FAF7F2] px-3.5 py-2 text-xs text-ember-muted">
+          <strong className="text-ember-text">Monthly Expenses (தனி கணக்கு):</strong> Separate from Daily Closing — amounts added here do not affect daily cash closing.
+        </div>
+      )}
 
       {/* Compact Summary Strip */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-ember-border/60 pb-3 text-sm">
@@ -476,11 +520,92 @@ export function ExpensesPage() {
           onRetry={() => void expensesQuery.refetch()}
         />
       )}
-      {expensesQuery.isSuccess && expenses.length === 0 && (
-        <EmptyState title="No expenses found" description="Try adjusting the date range or add a new expense above." />
+      {period === 'daily' && expensesQuery.isSuccess && expenses.length === 0 && (
+        <EmptyState title="No daily expenses today" description="Add today's shop expenses above." />
       )}
 
-      {expenses.length > 0 && (
+      {period === 'monthly' && expensesQuery.isSuccess && (
+        <div className="card-surface overflow-hidden rounded-2xl">
+          <div className="divide-y divide-ember-border/60">
+            {monthInfo.allDates.map((dayIso) => {
+              const dayExpenses = expenses.filter((e) => e.expenseDate.slice(0, 10) === dayIso);
+              const dayTotal = dayExpenses.reduce((s, e) => s + Number(e.amount), 0);
+              return (
+                <div key={dayIso} className="px-4 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="num-cell inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#FAF7F2] text-xs font-bold text-ember-primary">
+                        {dayIso.slice(8, 10)}
+                      </span>
+                      <span className="text-xs font-semibold text-ember-text">
+                        {formatDateDisplay(dayIso)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {dayTotal > 0 ? (
+                        <span className="num-cell text-xs font-bold text-ember-text">
+                          {formatCurrency(dayTotal)}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-ember-muted">—</span>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={`Add monthly expense on ${dayIso}`}
+                        title={`Add on ${dayIso}`}
+                        onClick={() => openAddModal(dayIso)}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-ember-border bg-[#FAF7F2] text-ember-primary hover:bg-ember-cream"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {dayExpenses.length > 0 && (
+                    <div className="mt-2 space-y-1.5 pl-8">
+                      {dayExpenses.map((exp) => (
+                        <div
+                          key={exp.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ember-border/60 bg-[#FAF7F2]/60 px-3 py-1.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-semibold text-ember-text">{exp.description}</span>
+                            <span className="ml-1.5 text-ember-muted">
+                              ({exp.category.name} · {exp.paymentMethod})
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="num-cell font-bold text-ember-text">
+                              {formatCurrency(exp.amount)}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Edit ${exp.description}`}
+                              onClick={() => openEditModal(exp)}
+                              className="inline-flex h-6 w-6 items-center justify-center rounded border border-ember-border bg-white text-ember-text hover:bg-ember-cream"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete ${exp.description}`}
+                              onClick={() => setDeletingExpense(exp)}
+                              className="inline-flex h-6 w-6 items-center justify-center rounded border border-ember-error/30 bg-ember-error/10 text-ember-error hover:bg-ember-error/15"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {period === 'daily' && expenses.length > 0 && (
         <>
           {/* Mobile Card List */}
           <div className="space-y-2.5 md:hidden">

@@ -54,7 +54,7 @@ export function DailyClosingPage() {
     queryKey: ['closing-expenses', date],
     queryFn: () =>
       apiRequest<{ grandTotal: string; totalExpensesCount: number }>(
-        `/expenses/report?fromDate=${date}&toDate=${date}`,
+        `/expenses/report?fromDate=${date}&toDate=${date}&scope=DAILY`,
       ),
   });
 

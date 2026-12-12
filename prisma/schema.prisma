@@ -40,6 +40,11 @@ enum AttendanceStatus {
   LEAVE
 }
 
+enum ExpenseScope {
+  DAILY
+  MONTHLY
+}
+
 enum PaymentMethod {
   CASH
   UPI
@@ -336,6 +341,7 @@ model StaffAdvance {
   remainingAmount Decimal       @map("remaining_amount") @db.Decimal(12, 2)
   advanceDate     DateTime      @map("advance_date") @db.Date
   paymentMethod   PaymentMethod @map("payment_method")
+  scope           ExpenseScope  @default(DAILY)
   referenceNumber String?       @map("reference_number") @db.VarChar(100)
   status          AdvanceStatus @default(OPEN)
   notes           String?       @db.Text
@@ -412,6 +418,7 @@ model SalaryPayment {
   amount          Decimal       @db.Decimal(12, 2)
   paymentDate     DateTime      @map("payment_date") @db.Date
   paymentMethod   PaymentMethod @map("payment_method")
+  scope           ExpenseScope  @default(DAILY)
   referenceNumber String?       @map("reference_number") @db.VarChar(100)
   notes           String?       @db.Text
   createdAt       DateTime      @default(now()) @map("created_at")
@@ -562,6 +569,7 @@ model Expense {
   expenseDate     DateTime      @map("expense_date") @db.Date
   amount          Decimal       @db.Decimal(12, 2)
   paymentMethod   PaymentMethod @map("payment_method")
+  scope           ExpenseScope  @default(DAILY)
   referenceNumber String?       @map("reference_number") @db.VarChar(100)
   paidTo          String?       @map("paid_to") @db.VarChar(150)
   description     String        @db.VarChar(255)
@@ -573,6 +581,7 @@ model Expense {
   category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   @@index([restaurantId, expenseDate])
+  @@index([restaurantId, scope, expenseDate])
   @@index([categoryId])
   @@index([paymentMethod])
   @@map("expenses")
@@ -658,6 +667,7 @@ model PurchasePayment {
   amount          Decimal       @db.Decimal(12, 2)
   paymentDate     DateTime      @map("payment_date") @db.Date
   paymentMethod   PaymentMethod @map("payment_method")
+  scope           ExpenseScope  @default(DAILY)
   referenceNumber String?       @map("reference_number") @db.VarChar(100)
   notes           String?       @db.Text
   createdAt       DateTime      @default(now()) @map("created_at")

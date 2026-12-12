@@ -238,6 +238,7 @@ describe('Phase 3 Business Operations Unit Tests', () => {
       id: 'exp-2',
       restaurantId: actor.restaurantId,
       categoryId: 'cat-1',
+      scope: 'DAILY',
       expenseDate: new Date('2020-01-01T00:00:00.000Z'),
       amount: toDecimal('100.00'),
       description: 'Old',
@@ -266,6 +267,7 @@ describe('Phase 3 Business Operations Unit Tests', () => {
     vi.mocked(prisma.expense.findFirst).mockResolvedValueOnce({
       id: 'exp-2',
       restaurantId: actor.restaurantId,
+      scope: 'DAILY',
       expenseDate: new Date('2020-01-01T00:00:00.000Z'),
       category: { id: 'cat-1', name: 'Misc' },
     } as never);

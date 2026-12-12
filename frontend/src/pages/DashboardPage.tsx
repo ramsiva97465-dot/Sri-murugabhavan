@@ -21,13 +21,13 @@ export function DashboardPage() {
   const todayExpensesReportQuery = useQuery({
     queryKey: ['dashboard-expenses-today-report', today],
     queryFn: () =>
-      apiRequest<ExpenseSummary>(`/expenses/report?fromDate=${today}&toDate=${today}`),
+      apiRequest<ExpenseSummary>(`/expenses/report?fromDate=${today}&toDate=${today}&scope=DAILY`),
   });
 
   const todayExpensesListQuery = useQuery({
     queryKey: ['dashboard-expenses-today-list', today],
     queryFn: () =>
-      apiRequest<ExpenseRecord[]>(`/expenses?fromDate=${today}&toDate=${today}&limit=4`),
+      apiRequest<ExpenseRecord[]>(`/expenses?fromDate=${today}&toDate=${today}&limit=4&scope=DAILY`),
   });
 
   const staffQuery = useQuery({

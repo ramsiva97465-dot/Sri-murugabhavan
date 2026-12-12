@@ -204,7 +204,7 @@ export class WhatsAppService {
           select: { name: true, tamilName: true },
         }),
         prisma.expense.findMany({
-          where: { restaurantId, expenseDate: targetDate },
+          where: { restaurantId, expenseDate: targetDate, scope: 'DAILY' },
           include: { category: { select: { name: true } } },
         }),
         prisma.staff.count({ where: { restaurantId, isActive: true } }),

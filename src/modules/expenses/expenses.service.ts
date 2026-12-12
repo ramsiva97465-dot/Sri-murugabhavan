@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { ExpenseScope, type Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma';
 import {
   ConflictError,
@@ -138,6 +138,7 @@ export class ExpensesService {
           expenseDate,
           amount,
           paymentMethod: input.paymentMethod,
+          scope: input.scope ?? ExpenseScope.DAILY,
           referenceNumber: input.referenceNumber ?? null,
           paidTo: input.paidTo ?? null,
           description: input.description,
@@ -176,7 +177,7 @@ export class ExpensesService {
     }
 
     const expenseDateIso = existing.expenseDate.toISOString().slice(0, 10);
-    if (expenseDateIso < todayBusinessDate()) {
+    if (existing.scope === ExpenseScope.DAILY && expenseDateIso < todayBusinessDate()) {
       throw new UnprocessableEntityError(
         'Expenses for past dates are locked after 11:59 PM and cannot be modified',
         'EXPENSE_DATE_LOCKED',
@@ -244,7 +245,7 @@ export class ExpensesService {
     }
 
     const expenseDateIso = existing.expenseDate.toISOString().slice(0, 10);
-    if (expenseDateIso < todayBusinessDate()) {
+    if (existing.scope === ExpenseScope.DAILY && expenseDateIso < todayBusinessDate()) {
       throw new UnprocessableEntityError(
         'Expenses for past dates are locked after 11:59 PM and cannot be deleted',
         'EXPENSE_DATE_LOCKED',
@@ -279,6 +280,7 @@ export class ExpensesService {
     const { page, limit, skip } = parsePagination(query.page, query.limit);
     const where: Prisma.ExpenseWhereInput = {
       restaurantId,
+      scope: query.scope ?? ExpenseScope.DAILY,
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
       ...(query.paymentMethod ? { paymentMethod: query.paymentMethod } : {}),
       ...(query.fromDate || query.toDate
@@ -317,6 +319,7 @@ export class ExpensesService {
     const expenses = await prisma.expense.findMany({
       where: {
         restaurantId,
+        scope: query.scope ?? ExpenseScope.DAILY,
         ...(query.categoryId ? { categoryId: query.categoryId } : {}),
         ...(query.fromDate || query.toDate
           ? {

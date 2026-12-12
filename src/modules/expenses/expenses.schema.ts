@@ -1,4 +1,4 @@
-import { PaymentMethod } from '@prisma/client';
+import { ExpenseScope, PaymentMethod } from '@prisma/client';
 import { z } from 'zod';
 import { isoDateRegex, isoDateSchemaMessage } from '../../common/utils/date';
 
@@ -29,6 +29,7 @@ export const createExpenseSchema = z.object({
   expenseDate: z.string().regex(isoDateRegex, isoDateSchemaMessage),
   amount: positiveMoneySchema,
   paymentMethod: z.nativeEnum(PaymentMethod),
+  scope: z.nativeEnum(ExpenseScope).default(ExpenseScope.DAILY),
   referenceNumber: z.string().trim().max(100).optional().nullable(),
   paidTo: z.string().trim().max(150).optional().nullable(),
   description: z.string().trim().min(1, 'Description is required').max(255),
@@ -54,6 +55,7 @@ export const listExpensesQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),
   categoryId: z.string().uuid().optional(),
   paymentMethod: z.nativeEnum(PaymentMethod).optional(),
+  scope: z.nativeEnum(ExpenseScope).optional(),
   fromDate: z.string().regex(isoDateRegex, isoDateSchemaMessage).optional(),
   toDate: z.string().regex(isoDateRegex, isoDateSchemaMessage).optional(),
   search: z.string().trim().max(100).optional(),
@@ -63,6 +65,7 @@ export const expenseReportQuerySchema = z.object({
   fromDate: z.string().regex(isoDateRegex, isoDateSchemaMessage).optional(),
   toDate: z.string().regex(isoDateRegex, isoDateSchemaMessage).optional(),
   categoryId: z.string().uuid().optional(),
+  scope: z.nativeEnum(ExpenseScope).optional(),
 });
 
 export type CreateExpenseCategoryInput = z.infer<typeof createExpenseCategorySchema>;

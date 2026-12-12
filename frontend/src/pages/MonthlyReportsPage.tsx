@@ -99,21 +99,47 @@ export function MonthlyReportsPage() {
   const [section, setSection] = useState<ReportSection>('profit');
 
   const { fromDate, toDate } = getDateRange(period, anchorDate);
+  const selectedYearMonth = anchorDate.slice(0, 7);
+  const [ymYear, ymMonth] = selectedYearMonth.split('-').map(Number);
+  const daysInSelectedMonth = new Date(ymYear, ymMonth, 0).getDate();
+  const monthAllDates = Array.from({ length: daysInSelectedMonth }, (_, i) =>
+    `${selectedYearMonth}-${String(i + 1).padStart(2, '0')}`,
+  );
+  const monthStartIso = monthAllDates[0];
+  const monthEndIso = monthAllDates[monthAllDates.length - 1];
 
   const expenseReportQuery = useQuery({
-    queryKey: ['reports-expenses-summary', fromDate, toDate],
+    queryKey: ['reports-expenses-summary', fromDate, toDate, 'DAILY'],
     queryFn: () =>
       apiRequest<{
         grandTotal: string;
         byCategory: Array<{ categoryName: string; totalAmount: string; count: number }>;
-      }>(`/expenses/report?fromDate=${fromDate}&toDate=${toDate}`),
+      }>(`/expenses/report?fromDate=${fromDate}&toDate=${toDate}&scope=DAILY`),
   });
 
   const expensesListQuery = useQuery({
-    queryKey: ['reports-expenses-list', fromDate, toDate],
+    queryKey: ['reports-expenses-list', fromDate, toDate, 'DAILY'],
     enabled: section === 'expenses' || section === 'profit',
     queryFn: () =>
-      apiRequest<ExpenseRecord[]>(`/expenses?fromDate=${fromDate}&toDate=${toDate}&limit=100`),
+      apiRequest<ExpenseRecord[]>(`/expenses?fromDate=${fromDate}&toDate=${toDate}&scope=DAILY&limit=100`),
+  });
+
+  const monthlyExpenseReportQuery = useQuery({
+    queryKey: ['reports-monthly-expenses-summary', monthStartIso, monthEndIso],
+    enabled: section === 'expenses' || section === 'profit',
+    queryFn: () =>
+      apiRequest<{ grandTotal: string; totalExpensesCount: number }>(
+        `/expenses/report?fromDate=${monthStartIso}&toDate=${monthEndIso}&scope=MONTHLY`,
+      ),
+  });
+
+  const monthlyExpensesListQuery = useQuery({
+    queryKey: ['reports-monthly-expenses-list', monthStartIso, monthEndIso],
+    enabled: section === 'expenses',
+    queryFn: () =>
+      apiRequest<ExpenseRecord[]>(
+        `/expenses?fromDate=${monthStartIso}&toDate=${monthEndIso}&scope=MONTHLY&limit=100`,
+      ),
   });
 
   const functionsQuery = useQuery({
@@ -461,6 +487,53 @@ export function MonthlyReportsPage() {
               </div>
             </div>
           )}
+
+          {/* Separate Monthly Expenses (1 to 30/31) */}
+          <div className="card-surface overflow-hidden rounded-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ember-border/60 bg-[#FAF7F2] px-4 py-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-ember-primary">
+                  Monthly Expenses ({selectedYearMonth}) · மாதாந்திர செலவு (1–{daysInSelectedMonth})
+                </p>
+                <p className="text-[11px] text-ember-muted">
+                  Separate from daily cash closing ({monthlyExpenseReportQuery.data?.data.totalExpensesCount ?? 0} entries)
+                </p>
+              </div>
+              <span className="num-cell text-sm font-bold text-ember-text">
+                Total: {formatCurrency(monthlyExpenseReportQuery.data?.data.grandTotal)}
+              </span>
+            </div>
+            <div className="divide-y divide-ember-border/50">
+              {monthAllDates.map((dayIso) => {
+                const dayItems = (monthlyExpensesListQuery.data?.data ?? []).filter(
+                  (e) => e.expenseDate.slice(0, 10) === dayIso,
+                );
+                const dayTotal = dayItems.reduce((s, e) => s + Number(e.amount), 0);
+                return (
+                  <div key={dayIso} className="px-4 py-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-ember-text">{formatDateDisplay(dayIso)}</span>
+                      <span className="num-cell font-semibold text-ember-text">
+                        {dayTotal > 0 ? formatCurrency(dayTotal) : '—'}
+                      </span>
+                    </div>
+                    {dayItems.length > 0 && (
+                      <div className="mt-1 space-y-0.5 pl-3 text-[11px] text-ember-muted">
+                        {dayItems.map((it) => (
+                          <div key={it.id} className="flex justify-between gap-2">
+                            <span>
+                              {it.description} ({it.category.name} · {it.paymentMethod})
+                            </span>
+                            <span className="num-cell">{formatCurrency(it.amount)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
@@ -650,6 +723,15 @@ export function MonthlyReportsPage() {
               <span>Function Orders Collected in this period · விசேஷ வரவு:</span>
               <span className="num-cell font-semibold text-[#3F7658]">
                 + {formatCurrency(totalFuncCollected)}
+              </span>
+            </div>
+          )}
+
+          {Number(monthlyExpenseReportQuery.data?.data.grandTotal ?? 0) > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ember-border/80 bg-[#FAF7F2] px-3.5 py-2 text-xs text-ember-muted">
+              <span>Separate Monthly Expenses ({selectedYearMonth}) · மாதாந்திர தனி செலவு:</span>
+              <span className="num-cell font-semibold text-ember-text">
+                {formatCurrency(monthlyExpenseReportQuery.data?.data.grandTotal)}
               </span>
             </div>
           )}
