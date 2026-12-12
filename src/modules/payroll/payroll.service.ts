@@ -128,7 +128,26 @@ export class PayrollService {
       );
     }
 
-    const baseSalary = input.baseSalary ? toDecimal(input.baseSalary) : toDecimal(staff.monthlySalary);
+    let baseSalary = input.baseSalary ? toDecimal(input.baseSalary) : toDecimal(0);
+    if (!input.baseSalary) {
+      const monthStart = new Date(Date.UTC(input.salaryYear, input.salaryMonth - 1, 1));
+      const nextMonthStart = new Date(Date.UTC(input.salaryYear, input.salaryMonth, 1));
+      const monthAttendances = await prisma.attendance.findMany({
+        where: {
+          staffId: staff.id,
+          attendanceDate: { gte: monthStart, lt: nextMonthStart },
+        },
+        select: { status: true },
+      });
+      const presentDays = monthAttendances.filter((a) => a.status === 'PRESENT').length;
+      const halfDays = monthAttendances.filter((a) => a.status === 'HALF_DAY').length;
+      const workedDays = presentDays + halfDays * 0.5;
+      const perDay =
+        Number(staff.perDaySalary) > 0
+          ? Number(staff.perDaySalary)
+          : Number(staff.monthlySalary) / 30;
+      baseSalary = toDecimal((workedDays * perDay).toFixed(2));
+    }
     let totalDeductions = toDecimal(0);
     const deductionsData = (input.deductions ?? []).map((d) => {
       const amt = toDecimal(d.amount);

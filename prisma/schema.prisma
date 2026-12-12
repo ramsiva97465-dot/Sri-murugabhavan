@@ -299,6 +299,7 @@ model Staff {
   designation   String   @db.VarChar(100)
   joiningDate   DateTime @map("joining_date") @db.Date
   monthlySalary Decimal  @map("monthly_salary") @db.Decimal(12, 2)
+  perDaySalary  Decimal  @default(0) @map("per_day_salary") @db.Decimal(12, 2)
   isActive      Boolean  @default(true) @map("is_active")
   notes         String?  @db.Text
   createdAt     DateTime @default(now()) @map("created_at")

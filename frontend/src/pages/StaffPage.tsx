@@ -39,6 +39,8 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
   const [designation, setDesignation] = useState('');
   const [joiningDate, setJoiningDate] = useState(todayIsoDate());
   const [monthlySalary, setMonthlySalary] = useState('');
+  const [perDaySalary, setPerDaySalary] = useState('');
+  const [perDayManuallyEdited, setPerDayManuallyEdited] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const now = new Date();
   const [deactivateTarget, setDeactivateTarget] = useState<StaffMember | null>(null);
@@ -114,6 +116,9 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
             salaryRecordId: string | null;
             salaryStatus: string;
             monthlySalary: number;
+            perDaySalary: number;
+            workedDays: number;
+            earnedSalary: number;
             totalDeductions: number;
             advanceDeducted: number;
             salaryPaid: number;
@@ -216,7 +221,14 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
       if (editing) {
         return apiRequest<StaffMember>(`/staff/${editing.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ fullName, phone, designation, joiningDate, monthlySalary }),
+          body: JSON.stringify({
+            fullName,
+            phone,
+            designation,
+            joiningDate,
+            monthlySalary,
+            ...(perDaySalary.trim() ? { perDaySalary: perDaySalary.trim() } : {}),
+          }),
         });
       }
       const generatedCode = `STF-${Date.now().toString().slice(-6)}`;
@@ -230,6 +242,7 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
           designation,
           joiningDate,
           monthlySalary,
+          ...(perDaySalary.trim() ? { perDaySalary: perDaySalary.trim() } : {}),
         }),
       });
     },
@@ -311,6 +324,8 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
         setDesignation('');
         setJoiningDate(todayIsoDate());
         setMonthlySalary('');
+        setPerDaySalary('');
+        setPerDayManuallyEdited(false);
         setFieldErrors({});
         setModalOpen(true);
       }}
@@ -413,6 +428,14 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
                       setDesignation(s.designation);
                       setJoiningDate(formatDateDisplay(s.joiningDate));
                       setMonthlySalary(s.monthlySalary);
+                      const pDay =
+                        s.perDaySalary && Number(s.perDaySalary) > 0
+                          ? s.perDaySalary
+                          : s.monthlySalary
+                            ? (Number(s.monthlySalary) / 30).toFixed(2)
+                            : '';
+                      setPerDaySalary(pDay);
+                      setPerDayManuallyEdited(Boolean(s.perDaySalary && Number(s.perDaySalary) > 0));
                       setFieldErrors({});
                       setModalOpen(true);
                     }}
@@ -501,6 +524,15 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
                         setDesignation(s.designation);
                         setJoiningDate(formatDateDisplay(s.joiningDate));
                         setMonthlySalary(s.monthlySalary);
+                        const pDay =
+                          s.perDaySalary && Number(s.perDaySalary) > 0
+                            ? s.perDaySalary
+                            : s.monthlySalary
+                              ? (Number(s.monthlySalary) / 30).toFixed(2)
+                              : '';
+                        setPerDaySalary(pDay);
+                        setPerDayManuallyEdited(Boolean(s.perDaySalary && Number(s.perDaySalary) > 0));
+                        setFieldErrors({});
                         setModalOpen(true);
                       }}
                       className="rounded-lg border border-ember-border px-2.5 py-1 text-xs font-semibold"
@@ -689,7 +721,12 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
                 step="0.01"
                 value={monthlySalary}
                 onChange={(e) => {
-                  setMonthlySalary(e.target.value);
+                  const val = e.target.value;
+                  setMonthlySalary(val);
+                  if (!perDayManuallyEdited) {
+                    const num = Number(val);
+                    setPerDaySalary(val && !Number.isNaN(num) && num > 0 ? (num / 30).toFixed(2) : '');
+                  }
                   if (fieldErrors.monthlySalary)
                     setFieldErrors((p) => ({ ...p, monthlySalary: '' }));
                 }}
@@ -699,6 +736,31 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
               {fieldErrors.monthlySalary && (
                 <p role="alert" className="mt-1 text-xs font-medium text-ember-primary">
                   {fieldErrors.monthlySalary}
+                </p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="staff-per-day-salary" className="block text-xs font-semibold">
+                Per Day Salary (₹)
+              </label>
+              <input
+                id="staff-per-day-salary"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                value={perDaySalary}
+                onChange={(e) => {
+                  setPerDaySalary(e.target.value);
+                  setPerDayManuallyEdited(e.target.value.trim().length > 0);
+                  if (fieldErrors.perDaySalary)
+                    setFieldErrors((p) => ({ ...p, perDaySalary: '' }));
+                }}
+                placeholder="Auto: Monthly ÷ 30"
+                className="mt-1 w-full rounded-lg border border-ember-border px-3 py-2 text-sm"
+              />
+              {fieldErrors.perDaySalary && (
+                <p role="alert" className="mt-1 text-xs font-medium text-ember-primary">
+                  {fieldErrors.perDaySalary}
                 </p>
               )}
             </div>
@@ -835,6 +897,20 @@ export function StaffPage({ embedded = false }: { embedded?: boolean }) {
                     <span className="text-ember-muted">Monthly Salary (மாத சம்பளம்)</span>
                     <span className="num-cell font-semibold text-ember-text">
                       {formatCurrency(payroll.monthlySalary)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-ember-muted">Per Day Salary (நாள் சம்பளம்)</span>
+                    <span className="num-cell font-semibold text-ember-text">
+                      {formatCurrency(payroll.perDaySalary)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-ember-muted">
+                      Earned Salary ({attendance.presentDays} Present + {attendance.halfDays} Half = {payroll.workedDays} days)
+                    </span>
+                    <span className="num-cell font-semibold text-ember-text">
+                      {formatCurrency(payroll.earnedSalary)}
                     </span>
                   </div>
                   {payroll.totalDeductions > 0 && (

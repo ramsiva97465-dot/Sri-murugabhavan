@@ -109,6 +109,7 @@ export interface StaffMember {
   designation: string;
   joiningDate: string;
   monthlySalary: string;
+  perDaySalary?: string;
   isActive: boolean;
   notes: string | null;
 }

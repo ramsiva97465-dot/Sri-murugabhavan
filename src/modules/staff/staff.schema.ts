@@ -30,6 +30,7 @@ export const createStaffSchema = z.object({
   designation: z.string().trim().min(1, 'Designation is required').max(100),
   joiningDate: z.string().regex(isoDateRegex, isoDateSchemaMessage),
   monthlySalary: moneyInputSchema,
+  perDaySalary: moneyInputSchema.optional(),
   notes: z.string().trim().max(1000).optional().nullable(),
 });
 
@@ -40,6 +41,7 @@ export const updateStaffSchema = z.object({
   designation: z.string().trim().min(1).max(100).optional(),
   joiningDate: z.string().regex(isoDateRegex, isoDateSchemaMessage).optional(),
   monthlySalary: moneyInputSchema.optional(),
+  perDaySalary: moneyInputSchema.optional(),
   notes: z.string().trim().max(1000).optional().nullable(),
 });
 

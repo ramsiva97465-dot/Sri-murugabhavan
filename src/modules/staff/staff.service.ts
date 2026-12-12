@@ -27,6 +27,9 @@ export class StaffService {
     }
 
     const monthlySalary = toDecimal(input.monthlySalary);
+    const perDaySalary = input.perDaySalary
+      ? toDecimal(input.perDaySalary)
+      : toDecimal((Number(input.monthlySalary) / 30).toFixed(2));
     const joiningDate = parseUtcDate(input.joiningDate, 'joiningDate');
 
     return prisma.$transaction(async (tx) => {
@@ -40,6 +43,7 @@ export class StaffService {
           designation: input.designation,
           joiningDate,
           monthlySalary,
+          perDaySalary,
           isActive: true,
           notes: input.notes ?? null,
         },
@@ -127,6 +131,9 @@ export class StaffService {
             : {}),
           ...(input.monthlySalary !== undefined
             ? { monthlySalary: toDecimal(input.monthlySalary) }
+            : {}),
+          ...(input.perDaySalary !== undefined
+            ? { perDaySalary: toDecimal(input.perDaySalary) }
             : {}),
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
@@ -323,6 +330,12 @@ export class StaffService {
       ) ?? null;
 
     const monthlySalary = Number(monthSalaryRecord?.baseSalary ?? staff.monthlySalary);
+    const perDaySalary =
+      Number(staff.perDaySalary) > 0
+        ? Number(staff.perDaySalary)
+        : Number((Number(staff.monthlySalary) / 30).toFixed(2));
+    const workedDays = Number((presentDays + halfDays * 0.5).toFixed(1));
+    const earnedSalary = Number((workedDays * perDaySalary).toFixed(2));
     const totalDeductions = Number(monthSalaryRecord?.totalDeductions ?? 0);
     const advanceDeducted = Number(monthSalaryRecord?.totalAdvanceAllocated ?? 0);
     const salaryPaid = Number(monthSalaryRecord?.totalPaid ?? 0);
@@ -339,7 +352,7 @@ export class StaffService {
 
     const rawOutstandingBalance = monthSalaryRecord
       ? Number(monthSalaryRecord.outstandingBalance)
-      : monthlySalary;
+      : earnedSalary;
     const monthEndBalance = Math.max(0, Number((rawOutstandingBalance - openAdvanceBalance).toFixed(2)));
     const excessAdvance = Math.max(0, Number((openAdvanceBalance - rawOutstandingBalance).toFixed(2)));
 
@@ -363,6 +376,9 @@ export class StaffService {
           salaryRecordId: monthSalaryRecord?.id ?? null,
           salaryStatus: monthSalaryRecord?.status ?? 'NOT_GENERATED',
           monthlySalary,
+          perDaySalary,
+          workedDays,
+          earnedSalary,
           totalDeductions,
           advanceDeducted,
           salaryPaid,
