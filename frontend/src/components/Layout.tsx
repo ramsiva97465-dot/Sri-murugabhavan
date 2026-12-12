@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BarChart3,
+  Calculator,
   Calendar,
   CalendarHeart,
   ChevronRight,
   Home,
   LayoutGrid,
-  Lock,
   LogOut,
   Receipt,
   Settings,
@@ -31,6 +31,7 @@ const DESKTOP_PRIMARY_ITEMS: NavItem[] = [
     label: 'Attendance',
     matchPaths: ['/staff-attendance', '/staff', '/attendance'],
   },
+  { to: '/closing', label: 'Daily Closing' },
 ];
 
 interface MoreNavItem extends NavItem {
@@ -53,12 +54,6 @@ const MORE_GROUPS: Array<{ title: string; items: MoreNavItem[] }> = [
   {
     title: 'Finance & Reports · கணக்கு & அறிக்கை',
     items: [
-      {
-        to: '/closing',
-        label: 'Daily Closing · தினசரி கணக்கு',
-        subtitle: 'வருவாய் கணக்கு & session closing',
-        icon: Lock,
-      },
       {
         to: '/reports',
         label: 'Reports · அறிக்கைகள்',
@@ -90,6 +85,7 @@ const MOBILE_PRIMARY_TABS: Array<{
   { to: '/', label: 'Home', icon: Home },
   { to: '/expenses', label: 'Expenses', icon: Receipt },
   { to: '/staff-attendance', label: 'Attendance', icon: Users },
+  { to: '/closing', label: 'Closing', icon: Calculator },
 ];
 
 const MOBILE_PRIMARY_PATHS = new Set(MOBILE_PRIMARY_TABS.map((t) => t.to));
@@ -274,7 +270,7 @@ export function Layout() {
         aria-label="Mobile bottom navigation"
         className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-ember-border/80 bg-ember-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
       >
-        <div className="grid grid-cols-4 px-1 py-1">
+        <div className="grid grid-cols-5 px-1 py-1">
           {MOBILE_PRIMARY_TABS.map((tab) => {
             const Icon = tab.icon;
             return (

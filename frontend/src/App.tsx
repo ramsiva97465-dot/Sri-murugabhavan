@@ -63,6 +63,7 @@ export function App() {
                 <Route path="/staff-attendance" element={<StaffAndAttendancePage initialTab="attendance" />} />
                 <Route path="/staff" element={<StaffAndAttendancePage initialTab="staff" />} />
                 <Route path="/attendance" element={<StaffAndAttendancePage initialTab="attendance" />} />
+                <Route path="/closing" element={<DailyClosingPage />} />
               </Route>
 
               {/* Separate standalone workspaces for More menu modules */}
@@ -75,7 +76,6 @@ export function App() {
               >
                 <Route path="/reports" element={<MonthlyReportsPage />} />
                 <Route path="/income" element={<IncomePage />} />
-                <Route path="/closing" element={<DailyClosingPage />} />
                 <Route path="/payroll" element={<PayrollPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
