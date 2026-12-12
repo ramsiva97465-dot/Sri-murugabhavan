@@ -122,7 +122,7 @@ export function DailyClosingPage() {
     <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
       <PageHeader
         title="Daily Closing"
-        subtitle="தினசரி கணக்கு · Calculate daily sales & profit"
+        subtitle="Calculate daily sales & profit"
         actions={
           <input
             type="date"
@@ -142,7 +142,7 @@ export function DailyClosingPage() {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-ember-text sm:text-base">
-                Daily Revenue Calculation (தினசரி விற்பனை &amp; லாப கணக்கு)
+                Daily Revenue Calculation
               </h2>
               <p className="text-[11px] text-ember-muted">
                 Cash + GPay = Today Hotel Total · Total Sales − Expenses = Today Profit
@@ -157,7 +157,7 @@ export function DailyClosingPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="calc-prev-balance" className="block text-xs font-semibold text-ember-text">
-              Previous Balance (நேற்றைய இருப்பு) (₹)
+              Previous Balance (₹)
             </label>
             <input
               id="calc-prev-balance"
@@ -176,7 +176,7 @@ export function DailyClosingPage() {
           </div>
           <div>
             <label className="block text-xs font-semibold text-ember-text">
-              Expenses (செலவு) on {date}
+              Expenses on {date}
             </label>
             <div className="mt-1 flex h-10 items-center justify-between rounded-xl border border-ember-border bg-[#FAF7F2] px-3 text-sm font-semibold text-ember-error">
               <span>− {formatCurrency(expensesAmount)}</span>
@@ -190,7 +190,7 @@ export function DailyClosingPage() {
         <div className="rounded-xl border border-ember-border/80 bg-[#FAF7F2]/60 p-3 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-ember-text">
-              Today Hotel Total (இன்றைய மொத்தம்)
+              Today Hotel Total
             </span>
             <span className="num-cell text-xs font-bold text-ember-primary">
               {hasCalcInputs ? formatCurrency(todaySales) : '₹0.00'}
@@ -199,7 +199,7 @@ export function DailyClosingPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="calc-cash" className="block text-xs font-semibold text-ember-text">
-                Cash (ரொக்கம்) (₹)
+                Cash (₹)
               </label>
               <input
                 id="calc-cash"
@@ -218,7 +218,7 @@ export function DailyClosingPage() {
             </div>
             <div>
               <label htmlFor="calc-gpay" className="block text-xs font-semibold text-ember-text">
-                GPay / UPI (ஜிபே) (₹)
+                GPay / UPI (₹)
               </label>
               <input
                 id="calc-gpay"
@@ -242,7 +242,6 @@ export function DailyClosingPage() {
           <div className="px-1.5 py-2">
             <p className="text-[10px] font-medium leading-tight text-ember-muted sm:text-[11px]">
               Total Sales
-              <span className="block text-[9px] sm:text-[10px]">மொத்த விற்பனை</span>
             </p>
             <p className="num-cell mt-0.5 text-xs font-bold text-ember-primary sm:text-sm">
               {hasCalcInputs ? formatCurrency(todaySales) : '—'}
@@ -251,7 +250,6 @@ export function DailyClosingPage() {
           <div className="px-1.5 py-2">
             <p className="text-[10px] font-medium leading-tight text-ember-muted sm:text-[11px]">
               Expenses
-              <span className="block text-[9px] sm:text-[10px]">செலவு</span>
             </p>
             <p className="num-cell mt-0.5 text-xs font-bold text-ember-error sm:text-sm">
               − {formatCurrency(expensesAmount)}
@@ -260,7 +258,6 @@ export function DailyClosingPage() {
           <div className="px-1.5 py-2">
             <p className="text-[10px] font-medium leading-tight text-ember-muted sm:text-[11px]">
               Today Profit
-              <span className="block text-[9px] sm:text-[10px]">இன்றைய லாபம்</span>
             </p>
             <p
               className={`num-cell mt-0.5 text-xs font-bold sm:text-sm ${
