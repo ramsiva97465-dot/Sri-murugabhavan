@@ -82,21 +82,11 @@ function getDateRange(period: ReportPeriod, anchorDate: string): { fromDate: str
   return { fromDate: `${anchorDate.slice(0, 8)}01`, toDate: anchorDate };
 }
 
-const SECTIONS: Array<{
-  id: ReportSection;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'profit', label: 'Profit · லாபம்', icon: TrendingUp },
-  { id: 'expenses', label: 'Expenses · செலவு', icon: Receipt },
-  { id: 'attendance', label: 'Attendance · வருகை', icon: Users },
-  { id: 'functions', label: 'Functions · விசேஷம்', icon: CalendarHeart },
-];
-
 export function MonthlyReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>('daily');
   const [anchorDate, setAnchorDate] = useState(todayIsoDate());
   const [section, setSection] = useState<ReportSection>('profit');
+  const [showAllMonthlyDays, setShowAllMonthlyDays] = useState(false);
 
   const { fromDate, toDate } = getDateRange(period, anchorDate);
   const selectedYearMonth = anchorDate.slice(0, 7);
@@ -251,7 +241,7 @@ export function MonthlyReportsPage() {
     <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
       <PageHeader
         title="Reports"
-        subtitle={`அறிக்கைகள் · ${fromDate} to ${toDate}`}
+        subtitle={`${formatDateDisplay(fromDate)} to ${formatDateDisplay(toDate)}`}
         actions={
           <>
             {section === 'expenses' && (
@@ -274,29 +264,28 @@ export function MonthlyReportsPage() {
         }
       />
 
-      {/* Structured Period, Date & Section Controls */}
-      <div className="no-print card-surface space-y-3 p-3.5 sm:p-4">
+      {/* Period & Date Controls */}
+      <div className="no-print card-surface p-3.5 sm:p-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
           <div className="grid grid-cols-3 gap-1 rounded-xl border border-ember-border bg-[#FAF7F2] p-1">
             {(
               [
-                { id: 'daily', en: 'Daily', ta: 'தினசரி' },
-                { id: 'weekly', en: 'Weekly', ta: 'வாரம்' },
-                { id: 'monthly', en: 'Monthly', ta: 'மாதம்' },
-              ] as Array<{ id: ReportPeriod; en: string; ta: string }>
+                { id: 'daily', label: 'Daily' },
+                { id: 'weekly', label: 'Weekly' },
+                { id: 'monthly', label: 'Monthly' },
+              ] as Array<{ id: ReportPeriod; label: string }>
             ).map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPeriod(p.id)}
-                className={`min-h-[38px] rounded-lg px-2 py-1 leading-tight transition-colors ${
+                className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                   period === p.id
                     ? 'bg-ember-card text-ember-primary shadow-sm'
                     : 'text-ember-muted hover:text-ember-text'
                 }`}
               >
-                <span className="block text-xs font-semibold">{p.en}</span>
-                <span className="block text-[10px] opacity-80">{p.ta}</span>
+                {p.label}
               </button>
             ))}
           </div>
@@ -333,39 +322,23 @@ export function MonthlyReportsPage() {
             </div>
           </div>
         </div>
-
-        <div className="grid grid-cols-2 gap-1.5 border-t border-ember-border/60 pt-3 sm:grid-cols-4">
-          {SECTIONS.map((s) => {
-            const Icon = s.icon;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSection(s.id)}
-                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                  section === s.id
-                    ? 'bg-ember-primary text-white shadow-xs'
-                    : 'border border-ember-border bg-ember-bg text-ember-text hover:bg-ember-cream/40'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span>{s.label}</span>
-              </button>
-            );
-          })}
-        </div>
       </div>
 
-      {/* All-in-One Period Overview Strip */}
+      {/* 4 Clickable Summary Tabs */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <button
           type="button"
           onClick={() => setSection('profit')}
           className={`card-surface rounded-2xl p-3 text-left transition-colors ${
-            section === 'profit' ? 'border-ember-primary ring-1 ring-ember-primary/30' : ''
+            section === 'profit'
+              ? 'border-ember-primary bg-ember-primary/5 ring-1 ring-ember-primary/30'
+              : 'hover:border-ember-primary/40'
           }`}
         >
-          <p className="text-[11px] font-medium text-ember-muted">Profit (லாபம்)</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-medium text-ember-muted">Profit</p>
+            <TrendingUp className="h-3.5 w-3.5 text-ember-muted" />
+          </div>
           <p
             className={`num-cell mt-0.5 text-base font-bold ${
               profitNetBalance >= 0 ? 'text-[#3F7658]' : 'text-ember-error'
@@ -379,10 +352,15 @@ export function MonthlyReportsPage() {
           type="button"
           onClick={() => setSection('expenses')}
           className={`card-surface rounded-2xl p-3 text-left transition-colors ${
-            section === 'expenses' ? 'border-ember-primary ring-1 ring-ember-primary/30' : ''
+            section === 'expenses'
+              ? 'border-ember-primary bg-ember-primary/5 ring-1 ring-ember-primary/30'
+              : 'hover:border-ember-primary/40'
           }`}
         >
-          <p className="text-[11px] font-medium text-ember-muted">Expenses (செலவு)</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-medium text-ember-muted">Expenses</p>
+            <Receipt className="h-3.5 w-3.5 text-ember-muted" />
+          </div>
           <p className="num-cell mt-0.5 text-base font-bold text-ember-primary">
             {formatCurrency(expenseReportQuery.data?.data.grandTotal)}
           </p>
@@ -391,10 +369,15 @@ export function MonthlyReportsPage() {
           type="button"
           onClick={() => setSection('attendance')}
           className={`card-surface rounded-2xl p-3 text-left transition-colors ${
-            section === 'attendance' ? 'border-ember-primary ring-1 ring-ember-primary/30' : ''
+            section === 'attendance'
+              ? 'border-ember-primary bg-ember-primary/5 ring-1 ring-ember-primary/30'
+              : 'hover:border-ember-primary/40'
           }`}
         >
-          <p className="text-[11px] font-medium text-ember-muted">Present (வருகை)</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-medium text-ember-muted">Attendance</p>
+            <Users className="h-3.5 w-3.5 text-ember-muted" />
+          </div>
           <p className="num-cell mt-0.5 text-base font-bold text-ember-text">
             {totalAttPresent} / {attSummary.reduce((s, r) => s + r.totalMarkedDays, 0)}
           </p>
@@ -403,10 +386,15 @@ export function MonthlyReportsPage() {
           type="button"
           onClick={() => setSection('functions')}
           className={`card-surface rounded-2xl p-3 text-left transition-colors ${
-            section === 'functions' ? 'border-ember-primary ring-1 ring-ember-primary/30' : ''
+            section === 'functions'
+              ? 'border-ember-primary bg-ember-primary/5 ring-1 ring-ember-primary/30'
+              : 'hover:border-ember-primary/40'
           }`}
         >
-          <p className="text-[11px] font-medium text-ember-muted">Functions (வசூல்)</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-medium text-ember-muted">Functions</p>
+            <CalendarHeart className="h-3.5 w-3.5 text-ember-muted" />
+          </div>
           <p className="num-cell mt-0.5 text-base font-bold text-[#3F7658]">
             {formatCurrency(totalFuncCollected)}
           </p>
@@ -493,46 +481,72 @@ export function MonthlyReportsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ember-border/60 bg-[#FAF7F2] px-4 py-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-ember-primary">
-                  Monthly Expenses ({selectedYearMonth}) · மாதாந்திர செலவு (1–{daysInSelectedMonth})
+                  Monthly Expenses ({selectedYearMonth})
                 </p>
                 <p className="text-[11px] text-ember-muted">
-                  Separate from daily cash closing ({monthlyExpenseReportQuery.data?.data.totalExpensesCount ?? 0} entries)
+                  Separate from daily closing · {monthlyExpenseReportQuery.data?.data.totalExpensesCount ?? 0} entries
                 </p>
               </div>
-              <span className="num-cell text-sm font-bold text-ember-text">
-                Total: {formatCurrency(monthlyExpenseReportQuery.data?.data.grandTotal)}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="num-cell text-sm font-bold text-ember-text">
+                  {formatCurrency(monthlyExpenseReportQuery.data?.data.grandTotal)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAllMonthlyDays((v) => !v)}
+                  className="rounded-lg border border-ember-border bg-white px-2 py-1 text-[11px] font-medium text-ember-muted hover:text-ember-text"
+                >
+                  {showAllMonthlyDays ? 'Entries Only' : `All ${daysInSelectedMonth} Days`}
+                </button>
+              </div>
             </div>
-            <div className="divide-y divide-ember-border/50">
-              {monthAllDates.map((dayIso) => {
-                const dayItems = (monthlyExpensesListQuery.data?.data ?? []).filter(
-                  (e) => e.expenseDate.slice(0, 10) === dayIso,
-                );
-                const dayTotal = dayItems.reduce((s, e) => s + Number(e.amount), 0);
+            {(() => {
+              const allMonthlyItems = monthlyExpensesListQuery.data?.data ?? [];
+              const datesToShow = showAllMonthlyDays
+                ? monthAllDates
+                : monthAllDates.filter((dayIso) =>
+                    allMonthlyItems.some((e) => e.expenseDate.slice(0, 10) === dayIso),
+                  );
+              if (datesToShow.length === 0) {
                 return (
-                  <div key={dayIso} className="px-4 py-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-ember-text">{formatDateDisplay(dayIso)}</span>
-                      <span className="num-cell font-semibold text-ember-text">
-                        {dayTotal > 0 ? formatCurrency(dayTotal) : '—'}
-                      </span>
-                    </div>
-                    {dayItems.length > 0 && (
-                      <div className="mt-1 space-y-0.5 pl-3 text-[11px] text-ember-muted">
-                        {dayItems.map((it) => (
-                          <div key={it.id} className="flex justify-between gap-2">
-                            <span>
-                              {it.description} ({it.category.name} · {it.paymentMethod})
-                            </span>
-                            <span className="num-cell">{formatCurrency(it.amount)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <p className="px-4 py-4 text-center text-xs text-ember-muted">
+                    No separate monthly expenses recorded for {selectedYearMonth}.
+                  </p>
                 );
-              })}
-            </div>
+              }
+              return (
+                <div className="divide-y divide-ember-border/50">
+                  {datesToShow.map((dayIso) => {
+                    const dayItems = allMonthlyItems.filter(
+                      (e) => e.expenseDate.slice(0, 10) === dayIso,
+                    );
+                    const dayTotal = dayItems.reduce((s, e) => s + Number(e.amount), 0);
+                    return (
+                      <div key={dayIso} className="px-4 py-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-ember-text">{formatDateDisplay(dayIso)}</span>
+                          <span className="num-cell font-semibold text-ember-text">
+                            {dayTotal > 0 ? formatCurrency(dayTotal) : '—'}
+                          </span>
+                        </div>
+                        {dayItems.length > 0 && (
+                          <div className="mt-1 space-y-0.5 pl-3 text-[11px] text-ember-muted">
+                            {dayItems.map((it) => (
+                              <div key={it.id} className="flex justify-between gap-2">
+                                <span>
+                                  {it.description} ({it.category.name} · {it.paymentMethod})
+                                </span>
+                                <span className="num-cell">{formatCurrency(it.amount)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -688,25 +702,19 @@ export function MonthlyReportsPage() {
         <div className="space-y-4">
           <div className="card-surface grid grid-cols-3 divide-x divide-ember-border/60 overflow-hidden rounded-2xl text-center">
             <div className="bg-[#FAF7F2] p-3">
-              <p className="text-[11px] font-medium text-ember-muted">
-                Total Sales · மொத்த விற்பனை
-              </p>
+              <p className="text-[11px] font-medium text-ember-muted">Total Sales</p>
               <p className="num-cell mt-0.5 text-sm font-bold text-ember-primary sm:text-base">
                 {formatCurrency(profitSalesTotal)}
               </p>
             </div>
             <div className="bg-ember-error/5 p-3">
-              <p className="text-[11px] font-medium text-ember-muted">
-                Total Expenses · மொத்த செலவு
-              </p>
+              <p className="text-[11px] font-medium text-ember-muted">Total Expenses</p>
               <p className="num-cell mt-0.5 text-sm font-bold text-ember-error sm:text-base">
                 − {formatCurrency(profitExpensesTotal)}
               </p>
             </div>
             <div className="bg-[#3F7658]/10 p-3">
-              <p className="text-[11px] font-medium text-ember-muted">
-                Net Profit / Balance · லாபம் / மீதி
-              </p>
+              <p className="text-[11px] font-medium text-ember-muted">Net Profit</p>
               <p
                 className={`num-cell mt-0.5 text-sm font-bold sm:text-base ${
                   profitNetBalance >= 0 ? 'text-[#3F7658]' : 'text-ember-error'
@@ -720,7 +728,7 @@ export function MonthlyReportsPage() {
 
           {totalFuncCollected > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ember-border/80 bg-[#FAF7F2] px-3.5 py-2 text-xs text-ember-muted">
-              <span>Function Orders Collected in this period · விசேஷ வரவு:</span>
+              <span>Function Orders Collected:</span>
               <span className="num-cell font-semibold text-[#3F7658]">
                 + {formatCurrency(totalFuncCollected)}
               </span>
@@ -729,7 +737,7 @@ export function MonthlyReportsPage() {
 
           {Number(monthlyExpenseReportQuery.data?.data.grandTotal ?? 0) > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ember-border/80 bg-[#FAF7F2] px-3.5 py-2 text-xs text-ember-muted">
-              <span>Separate Monthly Expenses ({selectedYearMonth}) · மாதாந்திர தனி செலவு:</span>
+              <span>Separate Monthly Expenses ({selectedYearMonth}):</span>
               <span className="num-cell font-semibold text-ember-text">
                 {formatCurrency(monthlyExpenseReportQuery.data?.data.grandTotal)}
               </span>
@@ -742,30 +750,27 @@ export function MonthlyReportsPage() {
               description="Save daily Cash + GPay sales in Daily Closing or add expenses to see your profit breakdown."
             />
           ) : (
-            <div className="card-surface overflow-x-auto rounded-2xl">
+            <div className="card-surface overflow-hidden rounded-2xl">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead className="table-header">
                   <tr>
                     <th className="px-3 py-2.5">Date</th>
-                    <th className="px-3 py-2.5 text-right">Cash</th>
-                    <th className="px-3 py-2.5 text-right">GPay</th>
                     <th className="px-3 py-2.5 text-right">Sales</th>
                     <th className="px-3 py-2.5 text-right">Expenses</th>
-                    <th className="px-3 py-2.5 text-right">Profit · லாபம்</th>
+                    <th className="px-3 py-2.5 text-right">Profit</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ember-border/60">
                   {profitRows.map((r) => (
                     <tr key={r.date} className="table-row">
                       <td className="px-3 py-2.5 font-medium">{formatDateDisplay(r.date)}</td>
-                      <td className="num-cell px-3 py-2.5 text-right text-ember-muted">
-                        {formatCurrency(r.cash)}
-                      </td>
-                      <td className="num-cell px-3 py-2.5 text-right text-ember-muted">
-                        {formatCurrency(r.gpay)}
-                      </td>
-                      <td className="num-cell px-3 py-2.5 text-right font-semibold text-ember-text">
-                        {formatCurrency(r.sales)}
+                      <td className="num-cell px-3 py-2.5 text-right">
+                        <div className="font-semibold text-ember-text">{formatCurrency(r.sales)}</div>
+                        {(r.cash > 0 || r.gpay > 0) && (
+                          <div className="text-[10px] text-ember-muted">
+                            C: {formatCurrency(r.cash)} · G: {formatCurrency(r.gpay)}
+                          </div>
+                        )}
                       </td>
                       <td className="num-cell px-3 py-2.5 text-right text-ember-error">
                         − {formatCurrency(r.expenses)}
