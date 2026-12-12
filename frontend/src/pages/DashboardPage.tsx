@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BarChart3, Calculator, CalendarHeart, ChevronRight, Users, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Calculator, CalendarHeart, ChevronRight, Receipt, Users } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { formatCurrency, todayIsoDate } from '../lib/format';
 import type {
@@ -32,12 +32,6 @@ interface ExpenseSummary {
 interface StockDashboardSummary {
   lowStockCount: number;
 }
-
-const MEAL_SLOTS: Array<{ code: MealCode; label: string; tamil: string }> = [
-  { code: 'BREAKFAST', label: 'Breakfast', tamil: 'காலை உணவு' },
-  { code: 'LUNCH', label: 'Lunch', tamil: 'மதிய உணவு' },
-  { code: 'DINNER', label: 'Dinner', tamil: 'இரவு உணவு' },
-];
 
 export function DashboardPage() {
   const today = todayIsoDate();
@@ -94,7 +88,6 @@ export function DashboardPage() {
   const failedSections = secondaryQueries.filter((q) => q.query.isError);
 
   const sessions = dailyFoodQuery.data?.data.sessions ?? [];
-  const sessionsByCode = new Map(sessions.map((s) => [s.mealCode, s]));
   const closedMealsCount = sessions.filter((s) => s.status === 'CLOSED').length;
 
   const activeStaffCount = (staffQuery.data?.data ?? []).length;
@@ -196,15 +189,15 @@ export function DashboardPage() {
             </h2>
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               <Link
-                to="/food-entry"
+                to="/expenses"
                 className="card-surface flex items-center gap-3 rounded-2xl p-3.5 transition-colors hover:border-ember-primary/50 hover:bg-ember-cream/30"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ember-primary/10 text-ember-primary">
-                  <UtensilsCrossed className="h-5 w-5" />
+                  <Receipt className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ember-text">Food Entry</p>
-                  <p className="truncate text-[11px] text-ember-muted">சமையல் &amp; விற்பனை</p>
+                  <p className="text-sm font-semibold text-ember-text">Expenses</p>
+                  <p className="truncate text-[11px] text-ember-muted">செலவுகள்</p>
                 </div>
               </Link>
 
@@ -269,50 +262,7 @@ export function DashboardPage() {
             </Link>
           </section>
 
-          {/* 2. Today's Food */}
-          <section aria-label="Daily Food" className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-ember-muted">
-                Today&apos;s Food
-              </h2>
-              <Link to="/food-entry" className="text-xs font-semibold text-ember-primary hover:underline">
-                Open Food Entry →
-              </Link>
-            </div>
-            <div className="card-surface divide-y divide-ember-border/60 rounded-2xl">
-              {MEAL_SLOTS.map((slot) => {
-                const session = sessionsByCode.get(slot.code);
-                const entryCount = session ? session.entries.length : 0;
-                const actionLabel = !session
-                  ? 'Start'
-                  : session.status === 'CLOSED'
-                    ? 'View'
-                    : 'Update';
-                return (
-                  <Link
-                    key={slot.code}
-                    to="/food-entry"
-                    className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-ember-cream/25"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-ember-text">{slot.label}</p>
-                      <p className="text-xs text-ember-muted">
-                        {slot.tamil} · {entryCount} {entryCount === 1 ? 'item' : 'items'}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="rounded-full bg-ember-primary/10 px-3 py-1 text-xs font-semibold text-ember-primary">
-                        {actionLabel}
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-ember-muted" />
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 3. Today's Expenses */}
+          {/* 2. Today's Expenses */}
           <section aria-label="Daily Expenses" className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-ember-muted">

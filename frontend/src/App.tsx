@@ -8,7 +8,6 @@ import { ToastProvider } from './lib/toast';
 import { DailyClosingPage } from './pages/DailyClosingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ExpensesPage } from './pages/ExpensesPage';
-import { FoodEntryPage } from './pages/FoodEntryPage';
 import { FunctionsPage } from './pages/FunctionsPage';
 import { FunctionSheetPage } from './pages/FunctionSheetPage';
 import { IncomePage } from './pages/IncomePage';
@@ -63,7 +62,6 @@ export function App() {
                 }
               >
                 <Route path="/" element={<DashboardPage />} />
-                <Route path="/food-entry" element={<FoodEntryPage />} />
                 <Route path="/expenses" element={<ExpensesPage />} />
                 <Route path="/staff-attendance" element={<StaffAndAttendancePage initialTab="attendance" />} />
                 <Route path="/staff" element={<StaffAndAttendancePage initialTab="staff" />} />

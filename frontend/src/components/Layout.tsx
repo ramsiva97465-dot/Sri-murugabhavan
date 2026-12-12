@@ -27,7 +27,6 @@ interface NavItem {
 
 const DESKTOP_PRIMARY_ITEMS: NavItem[] = [
   { to: '/', label: 'Home' },
-  { to: '/food-entry', label: 'Food' },
   { to: '/expenses', label: 'Expenses' },
   {
     to: '/staff-attendance',
@@ -104,7 +103,6 @@ const MOBILE_PRIMARY_TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { to: '/', label: 'Home', icon: Home },
-  { to: '/food-entry', label: 'Food', icon: UtensilsCrossed },
   { to: '/expenses', label: 'Expenses', icon: Receipt },
   { to: '/staff-attendance', label: 'Attendance', icon: Users },
 ];
@@ -291,7 +289,7 @@ export function Layout() {
         aria-label="Mobile bottom navigation"
         className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-ember-border/80 bg-ember-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
       >
-        <div className="grid grid-cols-5 px-1 py-1">
+        <div className="grid grid-cols-4 px-1 py-1">
           {MOBILE_PRIMARY_TABS.map((tab) => {
             const Icon = tab.icon;
             return (
