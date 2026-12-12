@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BarChart3,
-  Boxes,
   Calendar,
   CalendarHeart,
   ChevronRight,
@@ -13,7 +12,6 @@ import {
   Receipt,
   Settings,
   Users,
-  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -49,19 +47,6 @@ const MORE_GROUPS: Array<{ title: string; items: MoreNavItem[] }> = [
         label: 'Function Orders · விசேஷ ஆர்டர்',
         subtitle: 'Bookings, events & catering',
         icon: CalendarHeart,
-      },
-      {
-        to: '/stock',
-        label: 'Stock & Inventory · சரக்கு & இருப்பு',
-        subtitle: 'பொருட்கள் & இருப்பு விவரம்',
-        icon: Boxes,
-      },
-      {
-        to: '/meals',
-        label: 'Meal Menu · உணவு வகைகள்',
-        subtitle: 'Breakfast, lunch & dinner items',
-        icon: UtensilsCrossed,
-        matchPaths: ['/meals', '/recipes-meals'],
       },
     ],
   },

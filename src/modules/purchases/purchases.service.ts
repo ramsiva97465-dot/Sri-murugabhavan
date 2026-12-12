@@ -1,6 +1,5 @@
-import { type Prisma, PurchaseBillStatus, StockTransactionType } from '@prisma/client';
+import { type Prisma, PurchaseBillStatus } from '@prisma/client';
 import { prisma } from '../../database/prisma';
-import { convertQuantityUnit } from '../inventory/unit-conversion';
 import {
   ConflictError,
   NotFoundError,
@@ -9,7 +8,7 @@ import {
 } from '../../common/errors/app-error';
 import type { ActorContext } from '../../common/types/actor';
 import { parseUtcDate } from '../../common/utils/date';
-import { lockRow, lockRows } from '../../common/utils/row-lock';
+import { lockRow } from '../../common/utils/row-lock';
 import { addDecimal, subtractDecimal, toDecimal } from '../../common/utils/decimal';
 import { buildPaginationMeta, parsePagination } from '../../common/utils/pagination';
 import { auditService } from '../audit/audit.service';
@@ -223,13 +222,7 @@ export class PurchasesService {
         : PurchaseBillStatus.UNPAID;
 
     return prisma.$transaction(async (tx) => {
-      // Serialise balance writers: supplier first, then every linked ingredient in id order.
       await lockRow(tx, 'suppliers', supplier.id);
-      await lockRows(
-        tx,
-        'ingredients',
-        itemsData.flatMap((item) => (item.ingredientId ? [item.ingredientId] : [])),
-      );
 
       const createdBill = await tx.purchaseBill.create({
         data: {
@@ -273,59 +266,6 @@ export class PurchasesService {
           where: { id: supplier.id },
           data: {
             outstandingBalance: { increment: outstandingBalance },
-          },
-        });
-      }
-
-      // Connect linked purchase items to ingredient inventory atomically
-      const billDate = parseUtcDate(input.billDate, 'billDate');
-      for (let i = 0; i < createdBill.items.length; i++) {
-        const createdItem = createdBill.items[i];
-        const rawDef = itemsData[i];
-        if (!createdItem.ingredientId) continue;
-
-        const ingredient = await tx.ingredient.findFirst({
-          where: { id: createdItem.ingredientId, restaurantId: actor.restaurantId },
-        });
-        if (!ingredient) {
-          throw new NotFoundError('Linked ingredient not found', 'INGREDIENT_NOT_FOUND');
-        }
-
-        const inputUnit = rawDef._inputUnit ?? ingredient.baseUnit;
-        const convertedDelta = convertQuantityUnit(
-          createdItem.quantity,
-          inputUnit,
-          ingredient.baseUnit,
-        );
-        const nextBalance = addDecimal(ingredient.currentStock, convertedDelta);
-        // Stock is valued per BASE unit. unitPrice is per purchase unit (e.g. ₹60/kg while the
-        // ingredient is tracked in grams), so derive the base-unit cost from the line total.
-        const unitCost = convertedDelta.greaterThan(0)
-          ? createdItem.lineTotal.div(convertedDelta).toDecimalPlaces(2)
-          : createdItem.unitPrice;
-
-        await tx.ingredient.update({
-          where: { id: ingredient.id },
-          data: {
-            currentStock: nextBalance,
-            lastUnitCost: unitCost,
-          },
-        });
-
-        await tx.stockTransaction.create({
-          data: {
-            restaurantId: actor.restaurantId,
-            ingredientId: ingredient.id,
-            transactionType: StockTransactionType.PURCHASE_IN,
-            quantityDelta: convertedDelta,
-            inputQuantity: createdItem.quantity,
-            inputUnit,
-            unitCost,
-            balanceAfter: nextBalance,
-            transactionDate: billDate,
-            referenceType: 'PurchaseItem',
-            referenceId: createdItem.id,
-            reason: `Purchase bill ${createdBill.billNumber}`,
           },
         });
       }
@@ -537,7 +477,7 @@ export class PurchasesService {
         data: {
           purchaseBillId: bill.id,
           supplierId: bill.supplierId,
-          ingredientId: input.ingredientId ?? null,
+          ingredientId: null,
           returnDate: parseUtcDate(input.returnDate, 'returnDate'),
           returnAmount,
           returnQuantity: input.returnQuantity ? toDecimal(input.returnQuantity) : null,
@@ -545,54 +485,6 @@ export class PurchasesService {
           notes: input.notes ?? null,
         },
       });
-
-      if (input.ingredientId) {
-        await lockRow(tx, 'ingredients', input.ingredientId);
-      }
-      const ingredient = input.ingredientId
-        ? await tx.ingredient.findFirst({
-            where: { id: input.ingredientId, restaurantId: actor.restaurantId },
-          })
-        : null;
-      if (input.ingredientId && !ingredient) {
-        throw new NotFoundError('Linked ingredient not found', 'INGREDIENT_NOT_FOUND');
-      }
-
-      if (ingredient && input.returnQuantity) {
-        const inputUnit = input.inputUnit ?? ingredient.baseUnit;
-        const convertedQty = convertQuantityUnit(
-          input.returnQuantity,
-          inputUnit,
-          ingredient.baseUnit,
-        );
-        if (toDecimal(ingredient.currentStock).lessThan(convertedQty)) {
-          throw new UnprocessableEntityError(
-            `Insufficient stock for purchase return of "${ingredient.name}"`,
-            'INSUFFICIENT_STOCK',
-          );
-        }
-        const nextBalance = subtractDecimal(ingredient.currentStock, convertedQty);
-        await tx.ingredient.update({
-          where: { id: ingredient.id },
-          data: { currentStock: nextBalance },
-        });
-        await tx.stockTransaction.create({
-          data: {
-            restaurantId: actor.restaurantId,
-            ingredientId: ingredient.id,
-            transactionType: StockTransactionType.PURCHASE_RETURN_OUT,
-            quantityDelta: convertedQty.negated(),
-            inputQuantity: toDecimal(input.returnQuantity),
-            inputUnit,
-            unitCost: ingredient.lastUnitCost,
-            balanceAfter: nextBalance,
-            transactionDate: parseUtcDate(input.returnDate, 'returnDate'),
-            referenceType: 'PurchaseReturn',
-            referenceId: createdReturn.id,
-            reason: input.reason,
-          },
-        });
-      }
 
       await tx.supplier.update({
         where: { id: bill.supplierId },

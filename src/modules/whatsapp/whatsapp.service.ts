@@ -25,12 +25,6 @@ function getConfiguredDateAndTime(): { dateIso: string; hhmm: string } {
   return { dateIso, hhmm };
 }
 
-function fmtQty(val: unknown): string {
-  const num = Number(val ?? 0);
-  if (Number.isNaN(num)) return '0';
-  return num.toFixed(3).replace(/\.?0+$/, '');
-}
-
 function fmtInr(val: unknown): string {
   const num = Number(val ?? 0);
   if (Number.isNaN(num)) return '₹0.00';
@@ -203,30 +197,11 @@ export class WhatsAppService {
 
     const next7Date = new Date(targetDate.getTime() + 7 * 86_400_000);
 
-    const [restaurant, mealSessions, expenses, activeStaffCount, attendance, ingredients, upcomingFunctions] =
+    const [restaurant, expenses, activeStaffCount, attendance, upcomingFunctions] =
       await Promise.all([
         prisma.restaurant.findUnique({
           where: { id: restaurantId },
           select: { name: true, tamilName: true },
-        }),
-        prisma.mealSession.findMany({
-          where: { restaurantId, businessDate: targetDate },
-          include: {
-            mealType: { select: { name: true, code: true } },
-            entries: {
-              include: {
-                foodItem: {
-                  select: {
-                    tamilName: true,
-                    englishName: true,
-                    unitType: true,
-                    customUnitName: true,
-                  },
-                },
-              },
-            },
-          },
-          orderBy: { createdAt: 'asc' },
         }),
         prisma.expense.findMany({
           where: { restaurantId, expenseDate: targetDate },
@@ -239,17 +214,6 @@ export class WhatsAppService {
             attendanceDate: targetDate,
           },
           select: { status: true },
-        }),
-        prisma.ingredient.findMany({
-          where: { restaurantId, isActive: true },
-          select: {
-            name: true,
-            baseUnit: true,
-            customUnitName: true,
-            currentStock: true,
-            reorderLevel: true,
-          },
-          orderBy: { name: 'asc' },
         }),
         prisma.functionOrder.findMany({
           where: {
@@ -270,32 +234,7 @@ export class WhatsAppService {
     lines.push(`📅 *Daily Summary — ${dateIso}*`);
     lines.push('');
 
-    // 1. Food Sales
-    lines.push('🍽️ *Food Sales (Cooked → Sold)*');
-    if (mealSessions.length === 0) {
-      lines.push('• No meal entries recorded today');
-    } else {
-      for (const s of mealSessions) {
-        lines.push(`• *${s.mealType.name}:*`);
-        if (s.entries.length === 0) {
-          lines.push('  - No items');
-        } else {
-          for (const e of s.entries) {
-            const label = e.foodItem.englishName || e.foodItem.tamilName;
-            const unit =
-              e.foodItem.unitType === 'CUSTOM'
-                ? e.foodItem.customUnitName || ''
-                : e.foodItem.unitType || '';
-            lines.push(
-              `  - ${label}: ${fmtQty(e.cookedQty)} → ${fmtQty(e.soldQty)} ${unit} (Left: ${fmtQty(e.remainingQty)})`.trim(),
-            );
-          }
-        }
-      }
-    }
-    lines.push('');
-
-    // 2. Expenses
+    // 1. Expenses
     const expTotal = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
     const catTotals = new Map<string, number>();
     for (const e of expenses) {
@@ -318,27 +257,7 @@ export class WhatsAppService {
     );
     lines.push('');
 
-    // 4. Stock Status
-    const outOfStock = ingredients.filter((i) => Number(i.currentStock) <= 0);
-    const lowStock = ingredients.filter(
-      (i) => Number(i.currentStock) > 0 && Number(i.currentStock) <= Number(i.reorderLevel),
-    );
-    const healthyCount = Math.max(0, ingredients.length - outOfStock.length - lowStock.length);
-
-    lines.push(`📦 *Stock Status (${ingredients.length} Items)*`);
-    if (outOfStock.length > 0) {
-      lines.push(
-        `  - Out of Stock: ${outOfStock.map((i) => `${i.name} (0)`).join(', ')}`,
-      );
-    }
-    if (lowStock.length > 0) {
-      lines.push(
-        `  - Low Stock: ${lowStock.map((i) => `${i.name} (${fmtQty(i.currentStock)} ${i.customUnitName || i.baseUnit})`).join(', ')}`,
-      );
-    }
-    lines.push(`  - Healthy Stock: ${healthyCount} item(s)`);
-
-    // 5. Upcoming Functions
+    // 3. Upcoming Functions
     if (upcomingFunctions.length > 0) {
       lines.push('');
       lines.push('🎉 *Upcoming Function Orders*');

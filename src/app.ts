@@ -13,19 +13,12 @@ import { errorMiddleware, notFoundMiddleware } from './common/middleware/error.m
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 import { sendSuccess } from './common/utils/response';
 import { authRoutes } from './modules/auth/auth.routes';
-import {
-  foodItemsRouter,
-  mealSessionsRouter,
-  mealTypesRouter,
-} from './modules/food/food.routes';
-import { reportsRoutes } from './modules/reports/reports.routes';
 import { staffRoutes } from './modules/staff/staff.routes';
 import { attendanceRoutes } from './modules/attendance/attendance.routes';
 import { payrollRoutes } from './modules/payroll/payroll.routes';
 import { functionsRoutes } from './modules/functions/functions.routes';
 import { expensesRoutes } from './modules/expenses/expenses.routes';
 import { purchasesRoutes } from './modules/purchases/purchases.routes';
-import { inventoryRoutes } from './modules/inventory/inventory.routes';
 import { whatsappRoutes } from './modules/whatsapp/whatsapp.routes';
 import { visionRoutes } from './modules/vision/vision.routes';
 
@@ -129,17 +122,12 @@ export function createApp() {
 
   // API v1 Routes
   app.use('/api/v1/auth', authRoutes);
-  app.use('/api/v1/meal-types', mealTypesRouter);
-  app.use('/api/v1/food-items', foodItemsRouter);
-  app.use('/api/v1/meal-sessions', mealSessionsRouter);
-  app.use('/api/v1/reports', reportsRoutes);
   app.use('/api/v1/staff', staffRoutes);
   app.use('/api/v1/attendance', attendanceRoutes);
   app.use('/api/v1/payroll', payrollRoutes);
   app.use('/api/v1/functions', functionsRoutes);
   app.use('/api/v1/expenses', expensesRoutes);
   app.use('/api/v1/purchases', purchasesRoutes);
-  app.use('/api/v1/inventory', inventoryRoutes);
   app.use('/api/v1/whatsapp', whatsappRoutes);
   app.use('/api/v1/vision', visionRoutes);
 

@@ -81,11 +81,6 @@ export function PurchasesPage({ embedded = false }: { embedded?: boolean }) {
     queryFn: () => apiRequest<Supplier[]>('/purchases/suppliers?isActive=true&limit=100'),
   });
 
-  const ingredientsQuery = useQuery({
-    queryKey: ['inventory-ingredients-active'],
-    queryFn: () => apiRequest<IngredientSummary[]>('/inventory/ingredients?isActive=true&limit=100'),
-  });
-
   const billsQuery = useQuery({
     queryKey: ['purchase-bills', page],
     queryFn: () =>
@@ -101,8 +96,8 @@ export function PurchasesPage({ embedded = false }: { embedded?: boolean }) {
   });
 
   const suppliers = suppliersQuery.data?.data ?? [];
-  const ingredients = ingredientsQuery.data?.data ?? [];
-  const ingredientMap = new Map(ingredients.map((i) => [i.id, i]));
+  const ingredients: IngredientSummary[] = [];
+  const ingredientMap = new Map<string, IngredientSummary>();
   const bills = billsQuery.data?.data ?? [];
 
   const grandTotalPreview = items.reduce((sum, row) => {

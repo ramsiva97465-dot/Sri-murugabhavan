@@ -6,40 +6,17 @@ import { formatCurrency, todayIsoDate } from '../lib/format';
 import type {
   AttendanceRecord,
   ExpenseRecord,
-  FoodItem,
-  MealCode,
   StaffMember,
 } from '../lib/types';
 import { ErrorState, LoadingState } from '../components/UiPrimitives';
-
-interface DailyFoodReport {
-  businessDate: string;
-  sessions: Array<{
-    sessionId: string;
-    mealCode: MealCode;
-    mealName: string;
-    mealTamilName: string;
-    status: string;
-    entries: Array<{ entryId: string }>;
-  }>;
-}
 
 interface ExpenseSummary {
   grandTotal: string;
   totalExpensesCount: number;
 }
 
-interface StockDashboardSummary {
-  lowStockCount: number;
-}
-
 export function DashboardPage() {
   const today = todayIsoDate();
-
-  const dailyFoodQuery = useQuery({
-    queryKey: ['dashboard-daily-food', today],
-    queryFn: () => apiRequest<DailyFoodReport>(`/reports/food/daily?date=${today}`),
-  });
 
   const todayExpensesReportQuery = useQuery({
     queryKey: ['dashboard-expenses-today-report', today],
@@ -63,32 +40,13 @@ export function DashboardPage() {
     queryFn: () => apiRequest<AttendanceRecord[]>(`/attendance?date=${today}&limit=100`),
   });
 
-  const unconfiguredUnitsQuery = useQuery({
-    queryKey: ['dashboard-unconfigured-units'],
-    queryFn: () =>
-      apiRequest<FoodItem[], { total: number }>('/food-items?unitConfigured=false&isActive=true&limit=100'),
-  });
+  const isLoading = todayExpensesReportQuery.isLoading;
+  const hasError = todayExpensesReportQuery.isError;
 
-  const stockQuery = useQuery({
-    queryKey: ['dashboard-stock-summary'],
-    queryFn: () => apiRequest<StockDashboardSummary>('/inventory/dashboard'),
-  });
-
-  const isLoading = dailyFoodQuery.isLoading;
-  const hasError = dailyFoodQuery.isError;
-
-  // Secondary sections fall back to ₹0 / 0 counts, which would look like real data
-  // when their request actually failed. Name them so the owner knows what is missing.
   const secondaryQueries = [
-    { label: 'expenses', query: todayExpensesReportQuery },
     { label: 'expense list', query: todayExpensesListQuery },
-    { label: 'stock', query: stockQuery },
-    { label: 'food unit setup', query: unconfiguredUnitsQuery },
   ];
   const failedSections = secondaryQueries.filter((q) => q.query.isError);
-
-  const sessions = dailyFoodQuery.data?.data.sessions ?? [];
-  const closedMealsCount = sessions.filter((s) => s.status === 'CLOSED').length;
 
   const activeStaffCount = (staffQuery.data?.data ?? []).length;
   const attendanceRecords = attendanceQuery.data?.data ?? [];
@@ -97,37 +55,13 @@ export function DashboardPage() {
   const unmarkedStaffCount = Math.max(0, activeStaffCount - attendanceRecords.length);
 
   const todayExpenses = todayExpensesListQuery.data?.data ?? [];
-  const unconfiguredCount =
-    unconfiguredUnitsQuery.data?.meta?.total ?? unconfiguredUnitsQuery.data?.data.length ?? 0;
-  const lowStockCount = stockQuery.data?.data.lowStockCount ?? 0;
 
   const pendingItems: Array<{ label: string; detail: string; to: string }> = [];
-  if (closedMealsCount < 3) {
-    pendingItems.push({
-      label: 'Close daily meal sessions',
-      detail: `${3 - closedMealsCount} meal session(s) not closed yet`,
-      to: '/closing',
-    });
-  }
   if (unmarkedStaffCount > 0) {
     pendingItems.push({
       label: 'Mark staff attendance',
       detail: `${unmarkedStaffCount} staff member(s) pending today`,
       to: '/attendance',
-    });
-  }
-  if (lowStockCount > 0) {
-    pendingItems.push({
-      label: 'Low stock ingredients',
-      detail: `${lowStockCount} ingredient(s) below reorder level`,
-      to: '/stock',
-    });
-  }
-  if (unconfiguredCount > 0) {
-    pendingItems.push({
-      label: 'Configure food units',
-      detail: `${unconfiguredCount} food item(s) need unit setup`,
-      to: '/meals',
     });
   }
 
@@ -157,7 +91,7 @@ export function DashboardPage() {
       {hasError && (
         <ErrorState
           message="Unable to load today's overview."
-          onRetry={() => void dailyFoodQuery.refetch()}
+          onRetry={() => void todayExpensesReportQuery.refetch()}
         />
       )}
 
@@ -255,7 +189,7 @@ export function DashboardPage() {
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-ember-text">View Reports</p>
-                  <p className="text-[11px] text-ember-muted">Food, Expenses, Attendance &amp; Functions</p>
+                  <p className="text-[11px] text-ember-muted">Expenses, Attendance, Functions &amp; Profit</p>
                 </div>
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-ember-muted" />

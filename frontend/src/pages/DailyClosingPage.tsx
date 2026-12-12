@@ -1,16 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Calculator, Lock, LockOpen } from 'lucide-react';
-import { apiRequest, ApiClientError, getApiErrorMessage } from '../lib/api';
-import { formatCurrency, formatQty, todayIsoDate } from '../lib/format';
+import { Calculator } from 'lucide-react';
+import { apiRequest } from '../lib/api';
+import { formatCurrency, todayIsoDate } from '../lib/format';
 import { useToast } from '../lib/toast';
-import type { MealSession } from '../lib/types';
 import {
-  ConfirmDialog,
-  ErrorState,
-  LoadingState,
-  Modal,
   PageHeader,
   StatCard,
   StatusBadge,
@@ -48,42 +43,12 @@ function prevIsoDate(iso: string): string {
 
 export function DailyClosingPage() {
   const { showToast } = useToast();
-  const queryClient = useQueryClient();
   const [date, setDate] = useState(todayIsoDate());
-  const [stockShortageMsg, setStockShortageMsg] = useState<string | null>(null);
-  const [sessionToClose, setSessionToClose] = useState<MealSession | null>(null);
-  const [sessionToReopen, setSessionToReopen] = useState<MealSession | null>(null);
-  const [reopenReason, setReopenReason] = useState('');
 
   const [calcHistory, setCalcHistory] = useState<Record<string, DailyCalcRecord>>(() => loadCalcMap());
   const [prevBalanceInput, setPrevBalanceInput] = useState('');
   const [cashInput, setCashInput] = useState('');
   const [gpayInput, setGpayInput] = useState('');
-
-  /** Closing/reopening changes entries, stock and reports shown on other pages too. */
-  const invalidateAfterSessionChange = () => {
-    for (const key of [
-      'closing-sessions',
-      'closing-daily-food',
-      'meal-sessions-by-date',
-      'meal-session-detail',
-    ]) {
-      void queryClient.invalidateQueries({ queryKey: [key] });
-    }
-  };
-
-  const sessionsQuery = useQuery({
-    queryKey: ['closing-sessions', date],
-    queryFn: () => apiRequest<MealSession[]>(`/meal-sessions/by-date/${date}`),
-  });
-
-  const dailyFoodQuery = useQuery({
-    queryKey: ['closing-daily-food', date],
-    queryFn: () =>
-      apiRequest<{
-        dailyTotalsByUnit: Array<{ unitLabel: string; soldQty: string; wastageQty: string }>;
-      }>(`/reports/food/daily?date=${date}`),
-  });
 
   const expensesQuery = useQuery({
     queryKey: ['closing-expenses', date],
@@ -93,45 +58,6 @@ export function DailyClosingPage() {
       ),
   });
 
-  const closeMutation = useMutation({
-    mutationFn: (id: string) =>
-      apiRequest(`/meal-sessions/${id}/close`, {
-        method: 'POST',
-        body: JSON.stringify({ notes: 'Closed via Daily Closing' }),
-      }),
-    onSuccess: () => {
-      setStockShortageMsg(null);
-      setSessionToClose(null);
-      showToast('Meal session closed');
-      invalidateAfterSessionChange();
-    },
-    onError: (err) => {
-      setSessionToClose(null);
-      if (err instanceof ApiClientError && err.code === 'INSUFFICIENT_STOCK') {
-        setStockShortageMsg(err.message);
-      }
-      showToast(getApiErrorMessage(err, 'Failed to close session'), 'error');
-    },
-  });
-
-  const reopenMutation = useMutation({
-    mutationFn: (params: { id: string; reason: string }) =>
-      apiRequest(`/meal-sessions/${params.id}/reopen`, {
-        method: 'POST',
-        body: JSON.stringify({ reason: params.reason }),
-      }),
-    onSuccess: () => {
-      setSessionToReopen(null);
-      setReopenReason('');
-      showToast('Session reopened. Recipe stock deductions were reversed.');
-      invalidateAfterSessionChange();
-    },
-    onError: (err) => {
-      showToast(getApiErrorMessage(err, 'Failed to reopen session'), 'error');
-    },
-  });
-
-  const sessions = sessionsQuery.data?.data ?? [];
   const expensesAmount = Number(expensesQuery.data?.data.grandTotal ?? 0);
 
   useEffect(() => {
@@ -196,7 +122,7 @@ export function DailyClosingPage() {
     <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
       <PageHeader
         title="Daily Closing"
-        subtitle="தினசரி கணக்கு & மூடல் · Lock sessions & calculate revenue"
+        subtitle="தினசரி கணக்கு · Calculate daily sales & profit"
         actions={
           <input
             type="date"
@@ -206,32 +132,6 @@ export function DailyClosingPage() {
           />
         }
       />
-
-      {sessionsQuery.isLoading && <LoadingState />}
-      {sessionsQuery.isError && (
-        <ErrorState
-          message="Could not load meal sessions for this date"
-          onRetry={() => void sessionsQuery.refetch()}
-        />
-      )}
-
-      {stockShortageMsg && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ember-accent bg-ember-primary/10 p-4 text-sm text-ember-primary"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-            <div>
-              <p className="font-bold">Cannot close session — Insufficient Ingredient Stock</p>
-              <p className="mt-0.5">{stockShortageMsg}</p>
-            </div>
-          </div>
-          <Link to="/stock" className="btn-sm-primary">
-            Go to Stock &amp; Inventory
-          </Link>
-        </div>
-      )}
 
       {/* Daily Hotel Revenue Calculation */}
       <form onSubmit={handleSaveCalculation} className="card-surface space-y-3 rounded-2xl p-4 sm:p-5">
@@ -415,169 +315,20 @@ export function DailyClosingPage() {
         )}
       </form>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <StatCard
-          label={`Expenses on ${date}`}
-          value={
-            expensesQuery.isError
-              ? 'Unavailable'
-              : formatCurrency(expensesQuery.data?.data.grandTotal)
-          }
-          hint={
-            expensesQuery.isError
-              ? 'Could not load expenses'
-              : `${expensesQuery.data?.data.totalExpensesCount ?? 0} expense entries`
-          }
-          accent="amber"
-        />
-        <StatCard
-          label="Meal Sessions Recorded"
-          value={`${sessions.filter((s) => s.status === 'CLOSED').length} / ${sessions.length} Closed`}
-          hint="All active sessions should be closed at end of day"
-          accent="emerald"
-        />
-      </div>
-
-      <div className="card-surface p-4 sm:p-5">
-        <h2 className="mb-4 text-base font-semibold">Meal Session Closing Checklist</h2>
-        {sessionsQuery.isError ? (
-          <p className="text-sm text-ember-muted">Session list unavailable.</p>
-        ) : sessionsQuery.isLoading ? null : sessions.length === 0 ? (
-          <p className="text-sm text-ember-muted">No meal sessions created for {date}.</p>
-        ) : (
-          <div className="space-y-3">
-            {sessions.map((s) => (
-              <div
-                key={s.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ember-border px-4 py-3"
-              >
-                <div>
-                  <p className="font-semibold text-ember-text">
-                    {s.mealType.name} ({s.mealType.tamilName})
-                  </p>
-                  <p className="text-xs text-ember-muted">
-                    {s.entries?.length ?? 0} food items recorded
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <StatusBadge
-                    status={s.status}
-                    tone={s.status === 'CLOSED' ? 'green' : 'amber'}
-                  />
-                  {s.status === 'DRAFT' && (
-                    <button
-                      type="button"
-                      disabled={closeMutation.isPending}
-                      onClick={() => setSessionToClose(s)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-ember-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-ember-primary-hover"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>Close Session</span>
-                    </button>
-                  )}
-                  {s.status === 'CLOSED' && (
-                    <button
-                      type="button"
-                      disabled={reopenMutation.isPending}
-                      onClick={() => {
-                        setReopenReason('');
-                        setSessionToReopen(s);
-                      }}
-                      className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
-                    >
-                      <LockOpen className="h-3.5 w-3.5" />
-                      <span>Reopen</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {(dailyFoodQuery.data?.data.dailyTotalsByUnit.length ?? 0) > 0 && (
-        <div className="rounded-xl border border-ember-border bg-white p-5">
-          <h2 className="mb-3 text-base font-bold">Food Sold Totals by Unit ({date})</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {dailyFoodQuery.data?.data.dailyTotalsByUnit.map((u) => (
-              <div key={u.unitLabel} className="rounded-lg border border-ember-border p-3">
-                <p className="text-xs font-bold uppercase text-ember-muted">{u.unitLabel}</p>
-                <p className="mt-1 text-lg font-bold">Sold: {formatQty(u.soldQty)}</p>
-                <p className="text-xs text-ember-error">Wastage: {formatQty(u.wastageQty)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      <ConfirmDialog
-        open={sessionToClose !== null}
-        title={`Close ${sessionToClose?.mealType.name ?? ''} session?`}
-        message={`This locks ${sessionToClose?.entries?.length ?? 0} food entries for ${date} and deducts recipe ingredients from stock. You can reopen it later with a reason.`}
-        confirmLabel="Close Session"
-        loading={closeMutation.isPending}
-        onConfirm={() => sessionToClose && closeMutation.mutate(sessionToClose.id)}
-        onCancel={() => setSessionToClose(null)}
+      <StatCard
+        label={`Expenses on ${date}`}
+        value={
+          expensesQuery.isError
+            ? 'Unavailable'
+            : formatCurrency(expensesQuery.data?.data.grandTotal)
+        }
+        hint={
+          expensesQuery.isError
+            ? 'Could not load expenses'
+            : `${expensesQuery.data?.data.totalExpensesCount ?? 0} expense entries`
+        }
+        accent="amber"
       />
-
-      <Modal
-        open={sessionToReopen !== null}
-        title={`Reopen ${sessionToReopen?.mealType.name ?? ''} session`}
-        onClose={() => {
-          if (!reopenMutation.isPending) setSessionToReopen(null);
-        }}
-      >
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const reason = reopenReason.trim();
-            if (sessionToReopen && reason.length >= 3) {
-              reopenMutation.mutate({ id: sessionToReopen.id, reason });
-            }
-          }}
-        >
-          <p className="text-sm text-ember-muted">
-            Reopening unlocks the entries and puts back the ingredients deducted when it was
-            closed. The reason is saved in the audit log.
-          </p>
-          <div>
-            <label
-              htmlFor="reopen-reason"
-              className="block text-xs font-bold uppercase tracking-wide text-ember-muted"
-            >
-              Reason <span className="text-ember-primary">*</span>
-            </label>
-            <textarea
-              id="reopen-reason"
-              required
-              maxLength={500}
-              rows={3}
-              value={reopenReason}
-              onChange={(e) => setReopenReason(e.target.value)}
-              placeholder="e.g. Wrong remaining quantity entered for Idli"
-              className="input-field mt-1"
-            />
-          </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
-            <button
-              type="button"
-              disabled={reopenMutation.isPending}
-              onClick={() => setSessionToReopen(null)}
-              className="btn-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={reopenMutation.isPending || reopenReason.trim().length < 3}
-              className="btn-primary"
-            >
-              {reopenMutation.isPending ? 'Reopening…' : 'Reopen Session'}
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

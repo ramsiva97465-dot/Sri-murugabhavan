@@ -12,13 +12,10 @@ import { FunctionsPage } from './pages/FunctionsPage';
 import { FunctionSheetPage } from './pages/FunctionSheetPage';
 import { IncomePage } from './pages/IncomePage';
 import { LoginPage } from './pages/LoginPage';
-import { MealManagementPage } from './pages/MealManagementPage';
 import { MonthlyReportsPage } from './pages/MonthlyReportsPage';
 import { PayrollPage } from './pages/PayrollPage';
-import { RecipesPage } from './pages/RecipesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StaffAndAttendancePage } from './pages/StaffAndAttendancePage';
-import { StockPage } from './pages/StockPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -76,15 +73,11 @@ export function App() {
                   </ProtectedRoute>
                 }
               >
-                <Route path="/stock" element={<StockPage />} />
                 <Route path="/reports" element={<MonthlyReportsPage />} />
                 <Route path="/income" element={<IncomePage />} />
                 <Route path="/closing" element={<DailyClosingPage />} />
                 <Route path="/payroll" element={<PayrollPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/recipes-meals" element={<MealManagementPage />} />
-                <Route path="/recipes" element={<RecipesPage />} />
-                <Route path="/meals" element={<MealManagementPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
